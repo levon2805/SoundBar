@@ -1726,7 +1726,9 @@ namespace SoundBar.ViewModels
             _lastUpdateCheck = DateTime.UtcNow;
             bool hasUpdate = await _updateService.CheckForUpdatesAsync();
 #if DEBUG
-            hasUpdate = true;
+            // To try out the update dot and dialog, set SOUNDBAR_FAKE_UPDATE=1 before starting a Debug build.
+            // It used to always be on, so a Debug build left running offered an update to the version it already was.
+            if (Environment.GetEnvironmentVariable("SOUNDBAR_FAKE_UPDATE") == "1") hasUpdate = true;
 #endif
             if (hasUpdate)
             {

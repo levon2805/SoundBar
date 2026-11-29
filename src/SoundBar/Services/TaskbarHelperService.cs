@@ -79,6 +79,7 @@ namespace SoundBar.Services
             if (!IsAvailable) return false;
             try
             {
+                Directory.CreateDirectory(Path.GetDirectoryName(ShortcutPath)!); // A Debug build's folder may not exist yet
                 ShortcutFile.Save(ShortcutPath, HelperPath, _appFolder, "Shows your volume and microphone on the taskbar");
             }
             catch (Exception ex)

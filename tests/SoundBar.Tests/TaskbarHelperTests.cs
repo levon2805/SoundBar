@@ -409,6 +409,22 @@ namespace SoundBar.Tests
     }
 
     /// <summary>The script that installs updates has to deal with the taskbar helper too.</summary>
+    /// <summary>A Debug build must never put its helper in the real Startup folder (issue #168).</summary>
+    public class DebugStartupFolderTests
+    {
+        [Fact]
+        public void StartupShortcut_IsOnlyInTheRealStartupFolderInReleaseBuilds()
+        {
+            string folder = Path.GetDirectoryName(TaskbarHelperInfo.GetStartupShortcutPath())!;
+            string realStartup = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
+#if DEBUG
+            Assert.False(TaskbarHelperInfo.SamePath(folder, realStartup));
+#else
+            Assert.True(TaskbarHelperInfo.SamePath(folder, realStartup));
+#endif
+        }
+    }
+
     public class UpdateScriptTests
     {
         private static string Script(bool helperRunning) => UpdateService.ExpandUpdateScript(

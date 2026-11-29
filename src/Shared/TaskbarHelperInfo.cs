@@ -36,7 +36,18 @@ namespace SoundBar.Shared
 
         /// <summary>The helper's startup shortcut. Tests pass a scratch folder so they never touch the real one.</summary>
         public static string GetStartupShortcutPath(string? startupFolderOverride = null) =>
-            Path.Combine(startupFolderOverride ?? Environment.GetFolderPath(Environment.SpecialFolder.Startup), StartupShortcutName);
+            Path.Combine(startupFolderOverride ?? StartupFolder, StartupShortcutName);
+
+        /// <summary>
+        /// The Startup folder. A Debug build uses a folder Windows never runs, so a test build's helper can't take
+        /// over sign-in from the installed copy's. Turning it on still starts the helper, just not at sign-in.
+        /// </summary>
+        private static string StartupFolder =>
+#if DEBUG
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SoundBar", "DebugStartup");
+#else
+            Environment.GetFolderPath(Environment.SpecialFolder.Startup);
+#endif
 
         /// <summary>True if both paths are the same file, ignoring case and relative parts.</summary>
         public static bool SamePath(string? a, string? b)
