@@ -93,7 +93,7 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
     } catch { }
 }
 
-if (-not (Ask-YesNo "Build and sign SoundBar $Version?")) { Write-Host 'Stopped. Nothing was built.'; exit 0 }
+if (-not (Ask-YesNo "Build and sign SoundBar ${Version}?")) { Write-Host 'Stopped. Nothing was built.'; exit 0 }
 
 # --- Signing key ---------------------------------------------------------------------------------
 if (-not (Test-Path $KeyPath)) {

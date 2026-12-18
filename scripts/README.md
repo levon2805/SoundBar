@@ -2,6 +2,8 @@
 
 Two helpers for shipping a new SoundBar version. Neither one commits, tags, pushes or creates the GitHub release: those steps stay manual.
 
+Quick start: in a terminal at the repo root, type `./release`, then `./winget-submit` once the GitHub release is published. Those two root files (`release.cmd`, `winget-submit.cmd`) are personal shortcuts and are gitignored, so they stay on your PC; the `.cmd` files in this folder do the same thing and can be double-clicked.
+
 ## 1. `make-release.cmd`: build, zip and sign
 
 1. Bump `CurrentVersion` in `src/SoundBar/Services/UpdateService.cs`.
