@@ -87,6 +87,7 @@ namespace SoundBar.Services
             {
                 Debug.WriteLine($"Couldn't create the taskbar startup shortcut: {ex.Message}");
             }
+            ClearWindowsStartupSwitch();
             if (!IsRunning) _start(HelperPath);
             return true;
         }
@@ -110,7 +111,22 @@ namespace SoundBar.Services
             {
                 Debug.WriteLine($"Couldn't remove the taskbar startup shortcut: {ex.Message}");
             }
+            ClearWindowsStartupSwitch();
             if (IsRunning) _stop();
+        }
+
+        /// <summary>
+        /// Forgets an "off" left in Windows' Startup apps switch for the helper's shortcut. Without this, turning
+        /// the taskbar info back on after it was switched off in Windows Settings or Task Manager made the shortcut
+        /// again, but Windows still skipped it at sign-in. Only for the real Startup folder: tests and Debug builds
+        /// use folders of their own and must never touch the installed copy's switch.
+        /// </summary>
+        private void ClearWindowsStartupSwitch()
+        {
+#if !DEBUG
+            if (_startupFolder == null)
+                SoundBar.Helpers.StartupApproval.Clear(SoundBar.Helpers.StartupApproval.WindowsKeyPath, TaskbarHelperInfo.StartupShortcutName);
+#endif
         }
 
         /// <summary>
