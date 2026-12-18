@@ -3,7 +3,7 @@
     Sends a published SoundBar release to winget (microsoft/winget-pkgs) with wingetcreate.
 
 .DESCRIPTION
-    1. Asks you to sync your winget-pkgs fork with microsoft/winget-pkgs first.
+    1. Asks whether you've synced your winget-pkgs fork with microsoft/winget-pkgs, and stops on no.
     2. Checks the GitHub release exists and has the zip and sig.
     3. Writes the updated manifest to a folder on your Desktop and shows it.
     4. Only after you say yes, submits it (this opens a public pull request on microsoft/winget-pkgs).
@@ -67,13 +67,8 @@ if (-not (Get-Command wingetcreate -ErrorAction SilentlyContinue)) {
 }
 
 # --- Fork sync -----------------------------------------------------------------------------------
-Step 'Sync your winget-pkgs fork first'
-$forkUrl = "https://github.com/$ForkOwner/winget-pkgs"
-Write-Host "Your fork: $forkUrl"
-Write-Host "On that page click 'Sync fork', then 'Update branch', so it matches microsoft/winget-pkgs."
-Write-Host "(winget-pkgs' main branch is called 'master'.)"
-if (Ask-YesNo 'Open your fork in the browser now?') { Start-Process $forkUrl }
-if (-not (Ask-YesNo "Is your fork synced with microsoft/winget-pkgs master?")) {
+Step 'Fork check'
+if (-not (Ask-YesNo "Have you synced your fork (github.com/$ForkOwner/winget-pkgs) with microsoft/winget-pkgs?")) {
     Write-Host 'OK, sync it and run this again. Nothing was submitted.'
     exit 0
 }

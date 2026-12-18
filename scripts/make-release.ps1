@@ -145,12 +145,13 @@ if ($SkipBuild) {
     if ($LASTEXITCODE -ne 0) { Fail "The build failed (exit code $LASTEXITCODE)." }
 }
 
-# Never ship user data that might be sitting next to the exe
+# Never ship user data that might be sitting next to the exe, or debug symbols (.pdb) users don't need
 foreach ($name in @('config.json', 'SoundBar.files')) {
     $p = Join-Path $PublishDir $name
     if (Test-Path $p) { Remove-Item -Force $p }
 }
 Get-ChildItem -Path $PublishDir -Filter '*.log' -File -ErrorAction SilentlyContinue | Remove-Item -Force
+Get-ChildItem -Path $PublishDir -Filter '*.pdb' -File -Recurse -ErrorAction SilentlyContinue | Remove-Item -Force
 $bg = Join-Path $PublishDir 'Backgrounds'
 if (Test-Path $bg) { Remove-Item -Recurse -Force $bg }
 
