@@ -976,6 +976,23 @@ namespace SoundBar.ViewModels
         }
         public Microsoft.UI.Xaml.Visibility BluetoothButtonVisibility => ShowBluetoothButton ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
 
+        public bool ShowFullScreenButton
+        {
+            get => _settingsService.Settings.ShowFullScreenButton;
+            set
+            {
+                if (_settingsService.Settings.ShowFullScreenButton != value)
+                {
+                    _settingsService.Settings.ShowFullScreenButton = value;
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(FullScreenButtonVisibility));
+                    RaiseTitleBarChanged();
+                    _settingsService.SaveSettings();
+                }
+            }
+        }
+        public Microsoft.UI.Xaml.Visibility FullScreenButtonVisibility => ShowFullScreenButton ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+
         /// <summary>
         /// Separate title bar buttons (as before v4.3.0) instead of the ⋯ menu.
         /// </summary>
@@ -1000,7 +1017,7 @@ namespace SoundBar.ViewModels
         public Microsoft.UI.Xaml.Visibility MoreMenuVisibility =>
             !UseClassicTitleBar && (HasMoreMenuItems || UpdateAvailable) ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
 
-        private bool HasMoreMenuItems => ShowPinButton || ShowCompanionButton || ShowBluetoothButton;
+        private bool HasMoreMenuItems => ShowPinButton || ShowCompanionButton || ShowBluetoothButton || ShowFullScreenButton;
 
         public string MoreButtonToolTip => UpdateAvailable && !UseClassicTitleBar ? "More (update available)" : "More";
 
@@ -1016,6 +1033,7 @@ namespace SoundBar.ViewModels
         public Microsoft.UI.Xaml.Visibility ClassicPinButtonVisibility => UseClassicTitleBar && ShowPinButton ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
         public Microsoft.UI.Xaml.Visibility ClassicCompanionButtonVisibility => UseClassicTitleBar && ShowCompanionButton ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
         public Microsoft.UI.Xaml.Visibility ClassicBluetoothButtonVisibility => UseClassicTitleBar && ShowBluetoothButton ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+        public Microsoft.UI.Xaml.Visibility ClassicFullScreenButtonVisibility => UseClassicTitleBar && ShowFullScreenButton ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
 
         private void RaiseTitleBarChanged()
         {
@@ -1027,6 +1045,7 @@ namespace SoundBar.ViewModels
             OnPropertyChanged(nameof(ClassicPinButtonVisibility));
             OnPropertyChanged(nameof(ClassicCompanionButtonVisibility));
             OnPropertyChanged(nameof(ClassicBluetoothButtonVisibility));
+            OnPropertyChanged(nameof(ClassicFullScreenButtonVisibility));
         }
 
         // --- Taskbar info (the separate SoundBarTaskbar.exe helper) ---
@@ -1096,8 +1115,100 @@ namespace SoundBar.ViewModels
         /// </summary>
         internal static string? StartupFolderOverride { get; set; }
 
+        private const string StartupShortcutName = "SoundBar.lnk";
+
         private static string StartupShortcutPath =>
-            System.IO.Path.Combine(StartupFolderOverride ?? Environment.GetFolderPath(Environment.SpecialFolder.Startup), "SoundBar.lnk");
+            System.IO.Path.Combine(StartupFolderOverride ?? Environment.GetFolderPath(Environment.SpecialFolder.Startup), StartupShortcutName);
+
+        /// <summary>
+        /// Tests that use <see cref="StartupFolderOverride"/> point this at a scratch registry key. With a scratch
+        /// folder and no scratch key, Windows' startup switch is never read or changed.
+        /// </summary>
+        internal static string? StartupApprovedKeyOverride { get; set; }
+
+        /// <summary>Where Windows' own on/off switch for our startup shortcut lives, or null to leave it alone.</summary>
+        private static string? StartupApprovedKeyPath =>
+            StartupFolderOverride == null ? StartupApproval.WindowsKeyPath : StartupApprovedKeyOverride;
+
+        /// <summary>What Windows' Startup apps switch says for our shortcut (see <see cref="StartupApproval.Read"/>).</summary>
+        private static bool? ReadWindowsStartupSwitch() =>
+            StartupApprovedKeyPath is string key ? StartupApproval.Read(key, StartupShortcutName) : null;
+
+        /// <summary>
+        /// What "Run at startup" should change to, so it matches Windows' own Startup apps switch (issue #170), or
+        /// null to leave it. Only this copy's shortcut counts, and only once Windows has recorded a choice: SoundBar
+        /// clears it whenever it makes or removes the shortcut, so a recorded choice was made in Windows.
+        /// </summary>
+        /// <param name="shortcutIsOurs">The startup shortcut exists and opens this copy of SoundBar.</param>
+        /// <param name="windowsSwitch">Windows' switch: true on, false off, null if it hasn't recorded one.</param>
+        internal static bool? GetRunAtStartupFromWindows(bool runAtStartup, bool shortcutIsOurs, bool? windowsSwitch)
+        {
+            if (!shortcutIsOurs || windowsSwitch is not bool windowsOn) return null;
+            return windowsOn == runAtStartup ? null : windowsOn;
+        }
+
+        /// <summary>What <see cref="RefreshRunAtStartup"/> last saw, so it can skip opening an unchanged shortcut.</summary>
+        private (bool? Switch, DateTime ShortcutWritten, bool? Result)? _lastStartupCheck;
+
+        /// <summary>True if a shortcut's target is this copy of SoundBar.</summary>
+        private static bool IsThisCopy(string? shortcutTarget, string? thisExe)
+        {
+            if (string.IsNullOrEmpty(shortcutTarget) || string.IsNullOrEmpty(thisExe)) return false;
+            try
+            {
+                return string.Equals(System.IO.Path.GetFullPath(shortcutTarget), System.IO.Path.GetFullPath(thisExe), StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Reads Windows' Startup apps switch again, in case it was changed in Settings or Task Manager, and makes
+        /// "Run at startup" match. Called when SoundBar opens and whenever its window is brought back.
+        /// </summary>
+        /// <returns>What Windows' switch says for this copy's shortcut, or null if it doesn't apply.</returns>
+        public bool? RefreshRunAtStartup()
+        {
+            try
+            {
+                // This runs every time the window is brought back, so the quick registry read goes first. With no
+                // choice recorded in Windows there's nothing to follow, and the shortcut needn't be opened at all.
+                bool? windowsSwitch = ReadWindowsStartupSwitch();
+                if (windowsSwitch == null)
+                {
+                    _lastStartupCheck = null;
+                    return null;
+                }
+
+                // Windows keeps its note for good once it's been switched, so skip opening the shortcut again
+                // unless the note or the shortcut has changed since last time
+                DateTime shortcutWritten = System.IO.File.GetLastWriteTimeUtc(StartupShortcutPath);
+                if (_lastStartupCheck is { } last && last.Switch == windowsSwitch && last.ShortcutWritten == shortcutWritten)
+                    return last.Result;
+
+                string? target = System.IO.File.Exists(StartupShortcutPath) ? ReadShortcutTarget(StartupShortcutPath) : null;
+                bool ours = IsThisCopy(target, Environment.ProcessPath);
+                _lastStartupCheck = (windowsSwitch, shortcutWritten, ours ? windowsSwitch : null);
+                if (!ours) return null;
+
+                if (GetRunAtStartupFromWindows(_runAtStartup, ours, windowsSwitch) is bool fromWindows)
+                {
+                    // Straight to the field: the shortcut stays as it is, so it can be switched back on in Windows too
+                    _runAtStartup = fromWindows;
+                    _settingsService.Settings.RunAtStartup = fromWindows;
+                    _settingsService.SaveSettings();
+                    OnPropertyChanged(nameof(RunAtStartup));
+                }
+                return windowsSwitch;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Couldn't check Windows' startup switch: {ex.Message}");
+                return null;
+            }
+        }
 
         internal enum StartupShortcutFix { None, Create, Delete }
 
@@ -1114,14 +1225,16 @@ namespace SoundBar.ViewModels
                 return shortcutTarget == null || !shortcutTargetExists ? StartupShortcutFix.Create : StartupShortcutFix.None;
             }
 
-            bool pointsAtUs = !string.IsNullOrEmpty(shortcutTarget) && !string.IsNullOrEmpty(thisExe) &&
-                string.Equals(System.IO.Path.GetFullPath(shortcutTarget), System.IO.Path.GetFullPath(thisExe), StringComparison.OrdinalIgnoreCase);
-            return pointsAtUs ? StartupShortcutFix.Delete : StartupShortcutFix.None;
+            return IsThisCopy(shortcutTarget, thisExe) ? StartupShortcutFix.Delete : StartupShortcutFix.None;
         }
 
         private void RepairStartupShortcut()
         {
             RemoveOldStartupRegistryKey();
+
+            // Switched off in Windows' Startup apps: "Run at startup" now shows off, and the shortcut stays put
+            // so it can be switched back on there
+            if (RefreshRunAtStartup() == false) return;
 
             try
             {
@@ -1242,6 +1355,9 @@ namespace SoundBar.ViewModels
                         System.IO.File.Delete(shortcutPath);
                     }
                 }
+
+                // Forget any choice made in Windows' Startup apps, so it can't skip the shortcut we just made
+                if (StartupApprovedKeyPath is string approvedKey) StartupApproval.Clear(approvedKey, StartupShortcutName);
             }
             catch (Exception ex)
             {
@@ -1726,7 +1842,9 @@ namespace SoundBar.ViewModels
             _lastUpdateCheck = DateTime.UtcNow;
             bool hasUpdate = await _updateService.CheckForUpdatesAsync();
 #if DEBUG
-            hasUpdate = true;
+            // To try out the update dot and dialog, set SOUNDBAR_FAKE_UPDATE=1 before starting a Debug build.
+            // It used to always be on, so a Debug build left running offered an update to the version it already was.
+            if (Environment.GetEnvironmentVariable("SOUNDBAR_FAKE_UPDATE") == "1") hasUpdate = true;
 #endif
             if (hasUpdate)
             {

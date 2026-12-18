@@ -60,7 +60,7 @@ This is the main SoundBar window. Each number is explained next to it.
     <td width="320"><img src="docs/images/tour.png" width="300" alt="The SoundBar window with numbered labels" /></td>
     <td>
       <ol>
-        <li><b>More (⋯):</b> Always on Top, Mobile Companion (control SoundBar from your phone) and Bluetooth.</li>
+        <li><b>More (⋯):</b> Always on Top, Mobile Companion (control SoundBar from your phone), Bluetooth and Full Screen.</li>
         <li><b>Settings:</b> Change how SoundBar looks and works.</li>
         <li><b>Speakers:</b> Choose where your sound plays (speakers, headphones, headset).</li>
         <li><b>Microphone mute:</b> Mute your microphone in one click. It turns red while muted.</li>
@@ -352,8 +352,11 @@ Click the **⋯** button at the top of the window and choose **Always on Top** t
   <img src="docs/images/always-on-top.png" width="300" alt="Always on Top in the More menu" />
 </p>
 
+### Full screen
+Click the **⋯** button and choose **Full Screen** to have SoundBar fill the screen. Choose it again to go back to the size it was. (With the classic title bar, click the **full screen** button instead.)
+
 ### Start with Windows
-Turn on **Run at startup** in **Settings > General** and SoundBar will be ready whenever you turn on your PC. To add a shortcut to your desktop, click **Create** next to **Desktop shortcut**.
+Turn on **Run at startup** in **Settings > General** and SoundBar will be ready whenever you turn on your PC. Switching SoundBar on or off in Windows' own **Settings > Apps > Startup** (or Task Manager) changes this setting too. To add a shortcut to your desktop, click **Create** next to **Desktop shortcut**.
 
 <p align="center">
   <img src="docs/images/startup.png" width="300" alt="The Run at startup and Desktop shortcut options" />
@@ -411,7 +414,7 @@ winget install levon2805.SoundBar
 SoundBar is a single folder. There's nothing else to install.
 
 1. Go to the [**Releases**](../../releases) page.
-2. Under the latest version, download the **`.zip`** file (for example `SoundBar-v4.5.1-windows-x64.zip`).
+2. Under the latest version, download the **`.zip`** file (for example `SoundBar-v4.5.2-windows-x64.zip`).
 3. Right-click the zip, choose **Extract All**, and put the folder anywhere you like.
 4. Open the folder and double-click **`SoundBar.exe`**.
 

@@ -108,6 +108,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <!-- Shrinks (never grows) the title when the classic title bar's buttons leave it too little room,
@@ -216,6 +217,15 @@
                                     <FontIcon Glyph="&#xE702;"/>
                                 </MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
+                            <ToggleMenuFlyoutItem x:Name="FullScreenMenuItem"
+                                                  Text="Full Screen"
+                                                  Click="FullScreenButton_Click"
+                                                  Visibility="{x:Bind ViewModel.FullScreenButtonVisibility, Mode=OneWay}"
+                                                  ToolTipService.ToolTip="Fill the screen with SoundBar. Choose it again to go back">
+                                <ToggleMenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE740;"/>
+                                </ToggleMenuFlyoutItem.Icon>
+                            </ToggleMenuFlyoutItem>
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
@@ -264,8 +274,23 @@
                         Visibility="{x:Bind ViewModel.ClassicBluetoothButtonVisibility, Mode=OneWay}"
                         ToolTipService.ToolTip="Bluetooth" AutomationProperties.Name="Bluetooth"/>
 
+                <Button x:Name="FullScreenButton"
+                        Grid.Column="6"
+                        Content="&#xE740;"
+                        FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                        Width="36" Height="36"
+                        Padding="0" MinWidth="0" MinHeight="0"
+                        Background="Transparent"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        BorderThickness="0"
+                        FontSize="14"
+                        Margin="0,0,5,0"
+                        Click="FullScreenButton_Click"
+                        Visibility="{x:Bind ViewModel.ClassicFullScreenButtonVisibility, Mode=OneWay}"
+                        ToolTipService.ToolTip="Full Screen" AutomationProperties.Name="Full Screen"/>
+
                 <ToggleButton x:Name="DndToggleButton"
-                              Grid.Column="6"
+                              Grid.Column="7"
                               Content="&#xE708;" 
                               FontFamily="{ThemeResource SymbolThemeFontFamily}"
                               Width="36" Height="36"
@@ -288,7 +313,7 @@
                 </ToggleButton>
 
                 <Button x:Name="MinimizeButton"
-                        Grid.Column="7"
+                        Grid.Column="8"
                         Content="&#xE921;" 
                         FontFamily="{ThemeResource SymbolThemeFontFamily}"
                         Width="36" Height="36"
@@ -300,7 +325,7 @@
                         Click="MinimizeButton_Click"
                         ToolTipService.ToolTip="Minimise" AutomationProperties.Name="Minimise"/>
 
-                <Button Grid.Column="8"
+                <Button Grid.Column="9"
                         Content="&#xE711;"
                         FontFamily="{ThemeResource SymbolThemeFontFamily}"
                         Width="36" Height="36"
@@ -1338,7 +1363,7 @@
                             </ComboBox>
                         </Grid>
 
-                        <Grid Style="{StaticResource SettingsCardStyle}" Tag="title bar buttons classic menu always on top pin mobile companion phone bluetooth">
+                        <Grid Style="{StaticResource SettingsCardStyle}" Tag="title bar buttons classic menu always on top pin mobile companion phone bluetooth full screen fullscreen maximise maximize">
                             <StackPanel>
                                 <TextBlock Text="Title bar" Style="{StaticResource SettingsTitleStyle}"/>
                                 <TextBlock Text="Tuck these into the &#x22EF; menu, or give each its own button like before." Style="{StaticResource SettingsDescriptionStyle}"/>
@@ -1355,6 +1380,7 @@
                                     <CheckBox Grid.Row="0" Grid.Column="0" Content="Always on Top" IsChecked="{x:Bind ViewModel.ShowPinButton, Mode=TwoWay}"/>
                                     <CheckBox Grid.Row="0" Grid.Column="1" Content="Mobile Companion" IsChecked="{x:Bind ViewModel.ShowCompanionButton, Mode=TwoWay}"/>
                                     <CheckBox Grid.Row="1" Grid.Column="0" Content="Bluetooth" IsChecked="{x:Bind ViewModel.ShowBluetoothButton, Mode=TwoWay}"/>
+                                    <CheckBox Grid.Row="1" Grid.Column="1" Content="Full Screen" IsChecked="{x:Bind ViewModel.ShowFullScreenButton, Mode=TwoWay}"/>
                                 </Grid>
                             </StackPanel>
                         </Grid>

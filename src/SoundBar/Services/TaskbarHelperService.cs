@@ -77,14 +77,17 @@ namespace SoundBar.Services
         public bool Enable()
         {
             if (!IsAvailable) return false;
+            RemoveDownloadMark(HelperPath);
             try
             {
+                Directory.CreateDirectory(Path.GetDirectoryName(ShortcutPath)!); // A Debug build's folder may not exist yet
                 ShortcutFile.Save(ShortcutPath, HelperPath, _appFolder, "Shows your volume and microphone on the taskbar");
             }
             catch (Exception ex)
             {
                 Debug.WriteLine($"Couldn't create the taskbar startup shortcut: {ex.Message}");
             }
+            ClearWindowsStartupSwitch();
             if (!IsRunning) _start(HelperPath);
             return true;
         }
@@ -108,7 +111,22 @@ namespace SoundBar.Services
             {
                 Debug.WriteLine($"Couldn't remove the taskbar startup shortcut: {ex.Message}");
             }
+            ClearWindowsStartupSwitch();
             if (IsRunning) _stop();
+        }
+
+        /// <summary>
+        /// Forgets an "off" left in Windows' Startup apps switch for the helper's shortcut. Without this, turning
+        /// the taskbar info back on after it was switched off in Windows Settings or Task Manager made the shortcut
+        /// again, but Windows still skipped it at sign-in. Only for the real Startup folder: tests and Debug builds
+        /// use folders of their own and must never touch the installed copy's switch.
+        /// </summary>
+        private void ClearWindowsStartupSwitch()
+        {
+#if !DEBUG
+            if (_startupFolder == null)
+                SoundBar.Helpers.StartupApproval.Clear(SoundBar.Helpers.StartupApproval.WindowsKeyPath, TaskbarHelperInfo.StartupShortcutName);
+#endif
         }
 
         /// <summary>
@@ -117,7 +135,34 @@ namespace SoundBar.Services
         /// </summary>
         public void EnsureRunningIfEnabled()
         {
-            if (IsAvailable && IsEnabled && !IsRunning) _start(HelperPath);
+            if (!IsAvailable || !IsEnabled) return;
+            RemoveDownloadMark(HelperPath); // Before the next sign-in starts it, too
+            if (!IsRunning) _start(HelperPath);
+        }
+
+        /// <summary>
+        /// Removes the "downloaded from the internet" mark (the Zone.Identifier stream) from a file. Extracting
+        /// the release zip with Explorer marks every file in it, and Windows then asks "The publisher could not be
+        /// verified. Are you sure you want to run this software?" whenever the startup shortcut starts the helper
+        /// at sign-in. The user has already chosen to run SoundBar from this folder, so the helper next to it is
+        /// treated the same, just as Unblock in its Properties would.
+        /// </summary>
+        /// <returns>True if there was a mark and it's gone.</returns>
+        internal static bool RemoveDownloadMark(string path)
+        {
+            string mark = path + ":Zone.Identifier";
+            try
+            {
+                if (!File.Exists(mark)) return false;
+                File.Delete(mark);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                // Not NTFS, or no permission: Windows just keeps asking, as before
+                Debug.WriteLine($"Couldn't remove the download mark from {path}: {ex.Message}");
+                return false;
+            }
         }
 
         /// <summary>

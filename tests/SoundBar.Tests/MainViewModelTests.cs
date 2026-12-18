@@ -25,8 +25,13 @@ namespace SoundBar.Tests
         public void Dispose()
         {
             MainViewModel.StartupFolderOverride = null;
+            MainViewModel.StartupApprovedKeyOverride = null;
             try { System.IO.Directory.Delete(_startupFolder, true); } catch { }
+            try { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(_startupApprovedKey, false); } catch { }
         }
+
+        // A scratch stand-in for Windows' Startup apps switches, only used by the tests that set it up
+        private readonly string _startupApprovedKey = $@"Software\SoundBar.Tests\StartupApproved_{System.Guid.NewGuid():N}";
 
         [Fact]
         public async Task PollSystemAudioState_WhenDevicesDisconnected_ClearsSelectedDevices()
@@ -99,9 +104,9 @@ namespace SoundBar.Tests
 
         // --- New v4.1.0 Tests ---
 
-        private static (MainViewModel ViewModel, SettingsService Settings, string Path) CreateViewModel()
+        private static (MainViewModel ViewModel, SettingsService Settings, string Path) CreateViewModel(string? settingsPath = null)
         {
-            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"test_vm_{System.Guid.NewGuid()}.json");
+            string path = settingsPath ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"test_vm_{System.Guid.NewGuid()}.json");
             var settings = new SettingsService(path);
 
             var mockAudioService = new Mock<IAudioMixerService>();
@@ -243,18 +248,21 @@ namespace SoundBar.Tests
             var (viewModel, settings, path) = CreateViewModel();
             try
             {
-                // Debug builds always find an update, which would keep the menu up; this test is about its other items
+                // A Debug build run with SOUNDBAR_FAKE_UPDATE=1 always finds an update, which would keep the menu up; this test is about its other items
                 await viewModel.UpdateCheck;
                 viewModel.UpdateAvailable = false;
 
                 viewModel.ShowPinButton = false;
                 viewModel.ShowCompanionButton = false;
-                Assert.Equal(Microsoft.UI.Xaml.Visibility.Visible, viewModel.MoreMenuVisibility);
-
                 viewModel.ShowBluetoothButton = false;
                 Assert.Equal(Microsoft.UI.Xaml.Visibility.Collapsed, viewModel.BluetoothButtonVisibility);
-                Assert.Equal(Microsoft.UI.Xaml.Visibility.Collapsed, viewModel.MoreMenuVisibility);
+                Assert.Equal(Microsoft.UI.Xaml.Visibility.Visible, viewModel.MoreMenuVisibility);
                 Assert.False(new SettingsService(path).Settings.ShowBluetoothButton);
+
+                viewModel.ShowFullScreenButton = false;
+                Assert.Equal(Microsoft.UI.Xaml.Visibility.Collapsed, viewModel.FullScreenButtonVisibility);
+                Assert.Equal(Microsoft.UI.Xaml.Visibility.Collapsed, viewModel.MoreMenuVisibility);
+                Assert.False(new SettingsService(path).Settings.ShowFullScreenButton);
 
                 viewModel.ShowCompanionButton = true;
                 Assert.Equal(Microsoft.UI.Xaml.Visibility.Visible, viewModel.MoreMenuVisibility);
@@ -277,6 +285,7 @@ namespace SoundBar.Tests
                 Assert.Equal(Microsoft.UI.Xaml.Visibility.Collapsed, viewModel.ClassicPinButtonVisibility);
                 Assert.Equal(Microsoft.UI.Xaml.Visibility.Collapsed, viewModel.ClassicCompanionButtonVisibility);
                 Assert.Equal(Microsoft.UI.Xaml.Visibility.Collapsed, viewModel.ClassicBluetoothButtonVisibility);
+                Assert.Equal(Microsoft.UI.Xaml.Visibility.Collapsed, viewModel.ClassicFullScreenButtonVisibility);
 
                 viewModel.UseClassicTitleBar = true;
 
@@ -284,6 +293,7 @@ namespace SoundBar.Tests
                 Assert.Equal(Microsoft.UI.Xaml.Visibility.Visible, viewModel.ClassicPinButtonVisibility);
                 Assert.Equal(Microsoft.UI.Xaml.Visibility.Visible, viewModel.ClassicCompanionButtonVisibility);
                 Assert.Equal(Microsoft.UI.Xaml.Visibility.Visible, viewModel.ClassicBluetoothButtonVisibility);
+                Assert.Equal(Microsoft.UI.Xaml.Visibility.Visible, viewModel.ClassicFullScreenButtonVisibility);
                 Assert.True(new SettingsService(path).Settings.UseClassicTitleBar);
 
                 // The individual show/hide switches still apply
@@ -326,6 +336,7 @@ namespace SoundBar.Tests
                 viewModel.ShowPinButton = false;
                 viewModel.ShowCompanionButton = false;
                 viewModel.ShowBluetoothButton = false;
+                viewModel.ShowFullScreenButton = false;
                 Assert.Equal(Microsoft.UI.Xaml.Visibility.Visible, viewModel.MoreMenuVisibility);
                 Assert.Equal(Microsoft.UI.Xaml.Visibility.Collapsed, viewModel.UpdateMenuSeparatorVisibility);
 
@@ -760,6 +771,101 @@ namespace SoundBar.Tests
                 Assert.False(settings.Settings.RunAtStartup);
                 Assert.True(System.IO.File.Exists(shortcut), "The other copy's startup shortcut was deleted");
                 Assert.Equal(before, System.IO.File.ReadAllBytes(shortcut));
+            }
+            finally
+            {
+                viewModel.Dispose();
+                if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
+            }
+        }
+
+        [Theory]
+        [InlineData(null, null)]
+        [InlineData(new byte[0], null)]
+        [InlineData(new byte[] { 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, true)]
+        [InlineData(new byte[] { 3, 0, 0, 0, 0x10, 0x5E, 0x3C, 0x2A, 0x6B, 0x70, 0xDB, 0x01 }, false)]
+        [InlineData(new byte[] { 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, true)]
+        [InlineData(new byte[] { 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, false)]
+        public void WindowsStartupSwitch_IsReadFromItsFirstByte(byte[]? value, bool? expected)
+        {
+            Assert.Equal(expected, SoundBar.Helpers.StartupApproval.Parse(value));
+        }
+
+        [Theory]
+        // Switched off or on in Windows' Startup apps: follow it (issue #170)
+        [InlineData(true, true, false, false)]
+        [InlineData(false, true, true, true)]
+        // Already the same
+        [InlineData(true, true, true, null)]
+        [InlineData(false, true, false, null)]
+        // Windows hasn't recorded a choice, so the setting stays as it is
+        [InlineData(true, true, null, null)]
+        [InlineData(false, true, null, null)]
+        // Another copy's shortcut (or none) says nothing about this copy
+        [InlineData(true, false, false, null)]
+        [InlineData(false, false, true, null)]
+        public void RunAtStartup_FollowsWindowsStartupAppsSwitch(bool runAtStartup, bool shortcutIsOurs, bool? windowsSwitch, bool? expected)
+        {
+            Assert.Equal(expected, MainViewModel.GetRunAtStartupFromWindows(runAtStartup, shortcutIsOurs, windowsSwitch));
+        }
+
+        [Fact]
+        public void RunAtStartup_SwitchedOffAndOnInWindows_ShowsInSoundBar()
+        {
+            MainViewModel.StartupApprovedKeyOverride = _startupApprovedKey;
+            using var approved = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(_startupApprovedKey);
+
+            // This copy's startup shortcut, switched off in Windows' Startup apps
+            string shortcut = System.IO.Path.Combine(_startupFolder, "SoundBar.lnk");
+            dynamic shell = System.Activator.CreateInstance(System.Type.GetTypeFromProgID("WScript.Shell")!)!;
+            dynamic link = shell.CreateShortcut(shortcut);
+            link.TargetPath = System.Environment.ProcessPath;
+            link.Save();
+            approved.SetValue("SoundBar.lnk", new byte[] { 3, 0, 0, 0, 0x10, 0x5E, 0x3C, 0x2A, 0x6B, 0x70, 0xDB, 0x01 }, Microsoft.Win32.RegistryValueKind.Binary);
+
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"test_vm_{System.Guid.NewGuid()}.json");
+            System.IO.File.WriteAllText(path, "{\"RunAtStartup\":true}");
+            var (viewModel, settings, _) = CreateViewModel(path);
+            try
+            {
+                // Opening SoundBar picks it up, and keeps the shortcut so Windows can switch it back on
+                Assert.False(viewModel.RunAtStartup);
+                Assert.False(settings.Settings.RunAtStartup);
+                Assert.True(System.IO.File.Exists(shortcut), "The shortcut was deleted, so it can't be switched back on in Windows");
+
+                // Switched back on in Windows while SoundBar is running
+                approved.SetValue("SoundBar.lnk", new byte[] { 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, Microsoft.Win32.RegistryValueKind.Binary);
+                viewModel.RefreshRunAtStartup();
+                Assert.True(viewModel.RunAtStartup);
+                Assert.True(settings.Settings.RunAtStartup);
+
+                // Switching it off in SoundBar removes the shortcut and Windows' note of it
+                viewModel.RunAtStartup = false;
+                Assert.False(System.IO.File.Exists(shortcut));
+                Assert.Null(approved.GetValue("SoundBar.lnk"));
+            }
+            finally
+            {
+                viewModel.Dispose();
+                if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
+            }
+        }
+
+        [Fact]
+        public void RunAtStartup_TurnedOnInSoundBar_IsNotSkippedByAnOldWindowsSwitch()
+        {
+            // Switched off in Windows long ago, then the shortcut was removed. Turning it on in SoundBar must
+            // clear that, or Windows would quietly skip the new shortcut.
+            MainViewModel.StartupApprovedKeyOverride = _startupApprovedKey;
+            using var approved = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(_startupApprovedKey);
+            approved.SetValue("SoundBar.lnk", new byte[] { 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, Microsoft.Win32.RegistryValueKind.Binary);
+
+            var (viewModel, settings, path) = CreateViewModel();
+            try
+            {
+                viewModel.RunAtStartup = true;
+                Assert.True(System.IO.File.Exists(System.IO.Path.Combine(_startupFolder, "SoundBar.lnk")));
+                Assert.Null(approved.GetValue("SoundBar.lnk"));
             }
             finally
             {
