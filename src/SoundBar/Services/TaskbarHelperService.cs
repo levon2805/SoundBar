@@ -77,6 +77,7 @@ namespace SoundBar.Services
         public bool Enable()
         {
             if (!IsAvailable) return false;
+            RemoveDownloadMark(HelperPath);
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(ShortcutPath)!); // A Debug build's folder may not exist yet
@@ -118,7 +119,34 @@ namespace SoundBar.Services
         /// </summary>
         public void EnsureRunningIfEnabled()
         {
-            if (IsAvailable && IsEnabled && !IsRunning) _start(HelperPath);
+            if (!IsAvailable || !IsEnabled) return;
+            RemoveDownloadMark(HelperPath); // Before the next sign-in starts it, too
+            if (!IsRunning) _start(HelperPath);
+        }
+
+        /// <summary>
+        /// Removes the "downloaded from the internet" mark (the Zone.Identifier stream) from a file. Extracting
+        /// the release zip with Explorer marks every file in it, and Windows then asks "The publisher could not be
+        /// verified. Are you sure you want to run this software?" whenever the startup shortcut starts the helper
+        /// at sign-in. The user has already chosen to run SoundBar from this folder, so the helper next to it is
+        /// treated the same, just as Unblock in its Properties would.
+        /// </summary>
+        /// <returns>True if there was a mark and it's gone.</returns>
+        internal static bool RemoveDownloadMark(string path)
+        {
+            string mark = path + ":Zone.Identifier";
+            try
+            {
+                if (!File.Exists(mark)) return false;
+                File.Delete(mark);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                // Not NTFS, or no permission: Windows just keeps asking, as before
+                Debug.WriteLine($"Couldn't remove the download mark from {path}: {ex.Message}");
+                return false;
+            }
         }
 
         /// <summary>

@@ -250,6 +250,34 @@ namespace SoundBar.Tests
         }
 
         [Fact]
+        public void Enable_RemovesTheDownloadedFromTheInternetMark()
+        {
+            // Unzipped from a download, the helper carries Windows' "downloaded" mark, so Windows asked whether
+            // to run an unsigned program every time it started at sign-in (issue #168)
+            InstallHelper();
+            var service = Service();
+            string mark = service.HelperPath + ":Zone.Identifier";
+            File.WriteAllText(mark, "[ZoneTransfer]\r\nZoneId=3\r\n");
+            Assert.True(File.Exists(mark));
+
+            service.Enable();
+
+            Assert.False(File.Exists(mark));
+            Assert.True(File.Exists(service.HelperPath));
+        }
+
+        [Fact]
+        public void RemoveDownloadMark_LeavesAnUnmarkedFileAlone()
+        {
+            InstallHelper();
+            string helper = Path.Combine(_appFolder, TaskbarHelperInfo.ExeName);
+            File.WriteAllText(helper, "helper");
+
+            Assert.False(TaskbarHelperService.RemoveDownloadMark(helper));
+            Assert.Equal("helper", File.ReadAllText(helper));
+        }
+
+        [Fact]
         public void Enable_DoesNotStartASecondCopy()
         {
             InstallHelper();
