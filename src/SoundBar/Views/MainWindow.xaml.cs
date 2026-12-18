@@ -248,6 +248,9 @@ namespace SoundBar.Views
             // SoundBar checks for changes less often while it's minimised
             ViewModel.IsWindowMinimised = _appWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
 
+            // Full Screen's tick and button follow the window, however it got there
+            if (args.DidPresenterChange || args.DidSizeChange) UpdateFullScreenVisual();
+
             if (!args.DidSizeChange || string.IsNullOrEmpty(ViewModel.BackgroundImage)) return;
 
             // Only bother reloading once the window outgrows the picture we've got. Waiting for the resize
@@ -321,6 +324,9 @@ namespace SoundBar.Views
             {
                 // "Hide from Taskbar" on the taskbar itself may have turned it off while we were in the background
                 ViewModel.RefreshShowOnTaskbar();
+
+                // Run at startup may have been switched on or off in Windows' Settings or Task Manager
+                ViewModel.RefreshRunAtStartup();
 
                 // In case restoring didn't report a change, so the checks speed back up
                 ViewModel.IsWindowMinimised = _appWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
@@ -660,10 +666,11 @@ namespace SoundBar.Views
         // Saves current window state before closing
         private void SaveWindowSettings()
         {
-            // While minimised, Windows reports a bogus off-screen position, so keep the last good one
+            // While minimised, Windows reports a bogus off-screen position, so keep the last good one. In full
+            // screen, keep the size it was before, so it opens next time at that size rather than filling the screen.
             bool isMinimised = _appWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
 
-            if (!isMinimised)
+            if (!isMinimised && !IsFullScreen)
             {
                 var position = _appWindow.Position;
                 var size = _appWindow.Size;
@@ -1119,6 +1126,49 @@ namespace SoundBar.Views
             _isPinned = !_isPinned;
             SetTopmost(_isPinned);
             UpdatePinButtonVisual(_isPinned);
+        }
+
+        /// <summary>Whether the window is filling the screen (maximised).</summary>
+        private bool IsFullScreen => _appWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Maximized };
+
+        /// <summary>
+        /// Full Screen (issue #169): fills the screen, or goes back to the size it was. Dragging the window to the
+        /// top of the screen still doesn't do this, on purpose, so the window stays marked as not maximisable except
+        /// for the moment it's asked to fill the screen.
+        /// </summary>
+        private void FullScreenButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (_appWindow.Presenter is OverlappedPresenter presenter)
+            {
+                if (presenter.State == OverlappedPresenterState.Maximized)
+                {
+                    presenter.Restore();
+                }
+                else
+                {
+                    presenter.IsMaximizable = true;
+                    presenter.Maximize();
+                    presenter.IsMaximizable = false;
+                }
+            }
+            UpdateFullScreenVisual();
+        }
+
+        // Shows whether Full Screen is on: a tick in the ⋯ menu, and the "exit" icon on the classic title bar
+        private void UpdateFullScreenVisual()
+        {
+            bool isFullScreen = IsFullScreen;
+            if (FullScreenMenuItem != null)
+            {
+                FullScreenMenuItem.IsChecked = isFullScreen;
+            }
+            if (FullScreenButton != null)
+            {
+                string name = isFullScreen ? "Exit Full Screen" : "Full Screen";
+                FullScreenButton.Content = isFullScreen ? "\uE73F" : "\uE740";
+                ToolTipService.SetToolTip(FullScreenButton, name);
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(FullScreenButton, name);
+            }
         }
 
         private void CompanionButton_Click(object sender, RoutedEventArgs e)

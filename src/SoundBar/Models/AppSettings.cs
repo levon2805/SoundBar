@@ -172,7 +172,12 @@ namespace SoundBar.Models
         public bool ShowBluetoothButton { get; set; } = true;
 
         /// <summary>
-        /// Puts Always on Top, Mobile Companion and Bluetooth back on the title bar as separate buttons
+        /// Whether Full Screen is offered in the title bar's ⋯ menu.
+        /// </summary>
+        public bool ShowFullScreenButton { get; set; } = true;
+
+        /// <summary>
+        /// Puts Always on Top, Mobile Companion, Bluetooth and Full Screen back on the title bar as separate buttons
         /// (how it looked before v4.3.0) instead of in the ⋯ menu. The Show... settings above still apply.
         /// </summary>
         public bool UseClassicTitleBar { get; set; } = false;

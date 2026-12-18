@@ -408,7 +408,6 @@ namespace SoundBar.Tests
         }
     }
 
-    /// <summary>The script that installs updates has to deal with the taskbar helper too.</summary>
     /// <summary>A Debug build must never put its helper in the real Startup folder (issue #168).</summary>
     public class DebugStartupFolderTests
     {
@@ -425,6 +424,7 @@ namespace SoundBar.Tests
         }
     }
 
+    /// <summary>The script that installs updates has to deal with the taskbar helper too.</summary>
     public class UpdateScriptTests
     {
         private static string Script(bool helperRunning) => UpdateService.ExpandUpdateScript(
