@@ -1128,6 +1128,8 @@ namespace SoundBar.Views
             UpdatePinButtonVisual(_isPinned);
         }
 
+        private bool? _shownFullScreen;
+
         /// <summary>Whether the window is filling the screen (maximised).</summary>
         private bool IsFullScreen => _appWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Maximized };
 
@@ -1158,10 +1160,17 @@ namespace SoundBar.Views
         private void UpdateFullScreenVisual()
         {
             bool isFullScreen = IsFullScreen;
+
+            // Always, since clicking the menu item ticks or unticks it by itself, even if the window didn't change
             if (FullScreenMenuItem != null)
             {
                 FullScreenMenuItem.IsChecked = isFullScreen;
             }
+
+            // Called on every step of a resize, so only redo the button when it actually changes
+            if (isFullScreen == _shownFullScreen) return;
+            _shownFullScreen = isFullScreen;
+
             if (FullScreenButton != null)
             {
                 string name = isFullScreen ? "Exit Full Screen" : "Full Screen";

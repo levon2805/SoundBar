@@ -248,7 +248,7 @@ namespace SoundBar.Tests
             var (viewModel, settings, path) = CreateViewModel();
             try
             {
-                // Debug builds always find an update, which would keep the menu up; this test is about its other items
+                // A Debug build run with SOUNDBAR_FAKE_UPDATE=1 always finds an update, which would keep the menu up; this test is about its other items
                 await viewModel.UpdateCheck;
                 viewModel.UpdateAvailable = false;
 

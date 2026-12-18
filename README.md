@@ -414,7 +414,7 @@ winget install levon2805.SoundBar
 SoundBar is a single folder. There's nothing else to install.
 
 1. Go to the [**Releases**](../../releases) page.
-2. Under the latest version, download the **`.zip`** file (for example `SoundBar-v4.5.1-windows-x64.zip`).
+2. Under the latest version, download the **`.zip`** file (for example `SoundBar-v4.5.2-windows-x64.zip`).
 3. Right-click the zip, choose **Extract All**, and put the folder anywhere you like.
 4. Open the folder and double-click **`SoundBar.exe`**.
 

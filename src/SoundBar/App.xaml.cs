@@ -36,6 +36,11 @@ namespace SoundBar
             // We are the main instance. Listen for future duplicate launches so we can pop up
             mainInstance.Activated += MainInstance_Activated;
 
+            // Unzipped from a download, SoundBar.exe carries Windows' "downloaded" mark, so the startup shortcut
+            // asked "Are you sure you want to run this software?" at every sign-in (issue #168). The user has
+            // already chosen to run it, so drop the mark, just as Unblock in its Properties would.
+            if (System.Environment.ProcessPath is string exe) SoundBar.Services.TaskbarHelperService.RemoveDownloadMark(exe);
+
             m_window = new SoundBar.Views.MainWindow();
             m_window.Activate();
         }

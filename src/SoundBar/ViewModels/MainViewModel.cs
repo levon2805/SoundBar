@@ -1147,6 +1147,9 @@ namespace SoundBar.ViewModels
             return windowsOn == runAtStartup ? null : windowsOn;
         }
 
+        /// <summary>What <see cref="RefreshRunAtStartup"/> last saw, so it can skip opening an unchanged shortcut.</summary>
+        private (bool? Switch, DateTime ShortcutWritten, bool? Result)? _lastStartupCheck;
+
         /// <summary>True if a shortcut's target is this copy of SoundBar.</summary>
         private static bool IsThisCopy(string? shortcutTarget, string? thisExe)
         {
@@ -1170,9 +1173,25 @@ namespace SoundBar.ViewModels
         {
             try
             {
+                // This runs every time the window is brought back, so the quick registry read goes first. With no
+                // choice recorded in Windows there's nothing to follow, and the shortcut needn't be opened at all.
+                bool? windowsSwitch = ReadWindowsStartupSwitch();
+                if (windowsSwitch == null)
+                {
+                    _lastStartupCheck = null;
+                    return null;
+                }
+
+                // Windows keeps its note for good once it's been switched, so skip opening the shortcut again
+                // unless the note or the shortcut has changed since last time
+                DateTime shortcutWritten = System.IO.File.GetLastWriteTimeUtc(StartupShortcutPath);
+                if (_lastStartupCheck is { } last && last.Switch == windowsSwitch && last.ShortcutWritten == shortcutWritten)
+                    return last.Result;
+
                 string? target = System.IO.File.Exists(StartupShortcutPath) ? ReadShortcutTarget(StartupShortcutPath) : null;
                 bool ours = IsThisCopy(target, Environment.ProcessPath);
-                bool? windowsSwitch = ours ? ReadWindowsStartupSwitch() : null;
+                _lastStartupCheck = (windowsSwitch, shortcutWritten, ours ? windowsSwitch : null);
+                if (!ours) return null;
 
                 if (GetRunAtStartupFromWindows(_runAtStartup, ours, windowsSwitch) is bool fromWindows)
                 {
